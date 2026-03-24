@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PM
+  DEVELOPER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  OVERDUE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum EventType {
+  TASK_CREATED
+  TASK_UPDATED
+  TASK_ASSIGNED
+  STATUS_CHANGED
+  PROJECT_CREATED
+  OVERDUE_FLAGGED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role
+  refreshToken  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  projects      Project[]      @relation("ProjectOwner")
+  assignedTasks Task[]         @relation("TaskAssignee")
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  createdBy   User          @relation("ProjectOwner", fields: [createdById], references: [id])
+  tasks       Task[]
+}
+
+model Task {
+  id                String          @id @default(cuid())
+  title             String
+  description       String
+  projectId         String
+  assignedDeveloperId String
+  createdById       String
+  status            TaskStatus      @default(TODO)
+  priority          TaskPriority
+  dueDate           DateTime
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  project           Project         @relation(fields: [projectId], references: [id])
+  assignedDeveloper User            @relation("TaskAssignee", fields: [assignedDeveloperId], references: [id])
+  activityLogs      ActivityLog[]
+}
+
+model ActivityLog {
+  id          String      @id @default(cuid())
+  taskId       String?
+  projectId    String?
+  actorId      String
+  message      String
+  eventType    EventType
+  createdAt    DateTime   @default(now())
+  task         Task?       @relation(fields: [taskId], references: [id])
+  project      Project?    @relation(fields: [projectId], references: [id])
+  actor        User        @relation(fields: [actorId], references: [id])
+}
+
+model Notification {
+  id          String      @id @default(cuid())
+  userId      String
+  title       String
+  body        String
+  read        Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id])
+}
